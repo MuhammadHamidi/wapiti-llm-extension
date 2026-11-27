@@ -7,7 +7,12 @@ WORKDIR /usr/src/app
 
 COPY . .
 
-RUN pip3 install . --break-system-packages
+RUN python -m pip install \
+    --index-url https://package-mirror.liara.ir/repository/pypi/simple \
+    --timeout 120 \
+    --retries 10 \
+    --no-cache-dir \
+    .
 
 FROM python:3.13-slim
 

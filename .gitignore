@@ -44,6 +44,11 @@ pip-delete-this-directory.txt
 ### Pycharm ###
 .idea/
 
+### Local environment ###
+.env
+generated_report/
+llm-artifacts/
+
 ### coverage ###
 .coverage
 coverage.xml

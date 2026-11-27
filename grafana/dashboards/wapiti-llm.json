@@ -1,0 +1,48 @@
+{
+  "title": "Wapiti LLM Payload Generation",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "title": "Generation latency",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "rate(wapiti_llm_generation_latency_seconds_sum[5m]) / rate(wapiti_llm_generation_latency_seconds_count[5m])", "legendFormat": "mean"}
+      ]
+    },
+    {
+      "title": "Candidate outcomes",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {"expr": "rate(wapiti_llm_candidates_total[5m])", "legendFormat": "{{outcome}}"}
+      ]
+    },
+    {
+      "title": "Cache hit ratio",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 8, "x": 0, "y": 8},
+      "targets": [
+        {"expr": "sum(rate(wapiti_llm_cache_operations_total{outcome=\"hit\"}[5m])) / clamp_min(sum(rate(wapiti_llm_cache_operations_total[5m])), 1e-12)", "legendFormat": "hit ratio"}
+      ]
+    },
+    {
+      "title": "Provider errors",
+      "type": "timeseries",
+      "gridPos": {"h": 6, "w": 8, "x": 8, "y": 8},
+      "targets": [
+        {"expr": "rate(wapiti_llm_provider_errors_total[5m])", "legendFormat": "{{category}}"}
+      ]
+    },
+    {
+      "title": "Generation operations",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 8, "x": 16, "y": 8},
+      "targets": [
+        {"expr": "sum(wapiti_llm_generation_operations_total)", "legendFormat": "operations"}
+      ]
+    }
+  ]
+}
