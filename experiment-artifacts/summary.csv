@@ -1,0 +1,13 @@
+repetition,scenario_id,attack_type,mode,state,report_available,completed,duration_seconds,return_code
+1,sqli-quoted-product,sqli,native-only,confirmed_by_wapiti,True,True,8.46799999999348,0
+1,sqli-like-expression,sqli,native-only,not_reported,True,True,8.46799999999348,0
+1,sqli-parenthesized,sqli,native-only,confirmed_by_wapiti,True,True,8.46799999999348,0
+1,xss-text-search,xss,native-only,confirmed_by_wapiti,True,True,8.46799999999348,0
+1,xss-attribute-value,xss,native-only,confirmed_by_wapiti,True,True,8.46799999999348,0
+1,xss-javascript-string,xss,native-only,confirmed_by_wapiti,True,True,8.46799999999348,0
+1,sqli-quoted-product,sqli,llm-assisted,confirmed_by_wapiti,True,True,27.562999999994645,0
+1,sqli-like-expression,sqli,llm-assisted,not_reported,True,True,27.562999999994645,0
+1,sqli-parenthesized,sqli,llm-assisted,confirmed_by_wapiti,True,True,27.562999999994645,0
+1,xss-text-search,xss,llm-assisted,confirmed_by_wapiti,True,True,27.562999999994645,0
+1,xss-attribute-value,xss,llm-assisted,confirmed_by_wapiti,True,True,27.562999999994645,0
+1,xss-javascript-string,xss,llm-assisted,confirmed_by_wapiti,True,True,27.562999999994645,0

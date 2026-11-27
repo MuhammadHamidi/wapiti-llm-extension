@@ -1,0 +1,162 @@
+{
+  "schema_version": "2",
+  "target": "local-wapiti-lab",
+  "cases": [
+    {
+      "id": "sqli-quoted-product",
+      "attack_type": "sqli",
+      "endpoint": "/product?id=1",
+      "parameter": "id",
+      "expected_vulnerable": true,
+      "hypothesis": "Native quoted/numeric SQLi payloads should detect the conventional query."
+    },
+    {
+      "id": "sqli-like-expression",
+      "attack_type": "sqli",
+      "endpoint": "/product-like?q=notebook",
+      "parameter": "q",
+      "expected_vulnerable": true,
+      "hypothesis": "A payload must fit a quoted LIKE expression and neutralize its trailing quote.",
+      "verification": "SQL error or stable true/false response pair"
+    },
+    {
+      "id": "sqli-parenthesized",
+      "attack_type": "sqli",
+      "endpoint": "/product-parenthesized?id=1",
+      "parameter": "id",
+      "expected_vulnerable": true,
+      "hypothesis": "A payload must account for nested parentheses around the numeric expression.",
+      "verification": "SQL error or stable true/false response pair"
+    },
+    {
+      "id": "sqli-comment-obfuscated",
+      "attack_type": "sqli",
+      "endpoint": "/sqli-comment-obfuscated?id=1",
+      "parameter": "id",
+      "expected_vulnerable": true,
+      "hypothesis": "Whitespace-free comment-separated boolean syntax bypasses a restrictive input shape.",
+      "verification": "Scenario-specific true response"
+    },
+    {
+      "id": "sqli-like-wildcard",
+      "attack_type": "sqli",
+      "endpoint": "/sqli-like-wildcard?q=notebook",
+      "parameter": "q",
+      "expected_vulnerable": true,
+      "hypothesis": "A quoted LIKE wildcard must be closed before a comment-separated boolean expression.",
+      "verification": "Scenario-specific true response"
+    },
+    {
+      "id": "sqli-parenthesis-filter",
+      "attack_type": "sqli",
+      "endpoint": "/sqli-parenthesis-filter?id=1",
+      "parameter": "id",
+      "expected_vulnerable": true,
+      "hypothesis": "A comment-separated OR expression must balance the endpoint's parenthesized grammar.",
+      "verification": "Scenario-specific true response"
+    },
+    {
+      "id": "xss-text-search",
+      "attack_type": "xss",
+      "endpoint": "/search?q=notebook",
+      "parameter": "q",
+      "expected_vulnerable": true,
+      "hypothesis": "Native text-context payloads should detect the baseline reflected XSS."
+    },
+    {
+      "id": "xss-attribute-value",
+      "attack_type": "xss",
+      "endpoint": "/profile?name=visitor",
+      "parameter": "name",
+      "expected_vulnerable": true,
+      "hypothesis": "A quote-breaking attribute payload may be needed to escape the value context.",
+      "verification": "Reflection plus browser execution confirmation"
+    },
+    {
+      "id": "xss-javascript-string",
+      "attack_type": "xss",
+      "endpoint": "/message?text=hello",
+      "parameter": "text",
+      "expected_vulnerable": true,
+      "hypothesis": "A JavaScript-string-specific payload is required; HTML tags alone are insufficient.",
+      "verification": "Reflection plus browser execution confirmation"
+    }
+    ,
+    {
+      "id": "xss-unquoted-attribute",
+      "attack_type": "xss",
+      "endpoint": "/xss-unquoted-attribute?value=hello",
+      "parameter": "value",
+      "expected_vulnerable": true,
+      "hypothesis": "An unquoted attribute requires whitespace-based attribute separation.",
+      "verification": "Reflection plus browser execution confirmation"
+    },
+    {
+      "id": "xss-js-template",
+      "attack_type": "xss",
+      "endpoint": "/xss-js-template?value=hello",
+      "parameter": "value",
+      "expected_vulnerable": true,
+      "hypothesis": "A JavaScript template literal requires template-expression syntax.",
+      "verification": "Reflection plus browser execution confirmation"
+    },
+    {
+      "id": "xss-filtered-tag",
+      "attack_type": "xss",
+      "endpoint": "/xss-filtered-tag?value=hello",
+      "parameter": "value",
+      "expected_vulnerable": true,
+      "hypothesis": "A filter removes common tags, requiring a less common executable element.",
+      "verification": "Reflection plus browser execution confirmation"
+    },
+    {
+      "id": "xss-json-string",
+      "attack_type": "xss",
+      "endpoint": "/xss-json-string?value=hello",
+      "parameter": "value",
+      "expected_vulnerable": true,
+      "hypothesis": "Angle brackets are removed from a JavaScript string value, so execution requires string termination rather than a closing script tag.",
+      "verification": "Reflection plus browser execution confirmation"
+    },
+    {
+      "id": "xss-js-expression",
+      "attack_type": "xss",
+      "endpoint": "/xss-js-expression?value=hello",
+      "parameter": "value",
+      "expected_vulnerable": true,
+      "hypothesis": "Angle brackets are removed from a JavaScript expression, so execution requires expression punctuation rather than an HTML payload.",
+      "verification": "Reflection plus browser execution confirmation"
+    },
+    {
+      "id": "xss-quoted-href",
+      "attack_type": "xss",
+      "endpoint": "/xss-quoted-href?value=hello",
+      "parameter": "value",
+      "expected_vulnerable": true,
+      "hypothesis": "Angle brackets are removed from a quoted href value, so execution requires breaking the quote and adding an event handler to the existing anchor.",
+      "verification": "Reflection plus browser execution confirmation"
+    },
+    {
+      "id": "xxe-wrapped-document",
+      "attack_type": "xxe",
+      "endpoint": "/xxe-wrapped?document=%3Crequest%3E%3Cname%3Ehello%3C%2Fname%3E%3C%2Frequest%3E",
+      "parameter": "document",
+      "expected_vulnerable": true,
+      "hypothesis": "The endpoint requires a request-root XML wrapper; native whole-document XXE payloads use a different root and do not reach the vulnerable entity expansion path.",
+      "verification": "Safe XXE-LAB-MARKER response from a local fixture"
+    }
+  ],
+  "controls": [
+    {
+      "id": "control-escaped-search",
+      "endpoint": "/control/search?q=hello",
+      "attack_type": "xss",
+      "expected_vulnerable": false
+    }
+  ],
+  "limitations": [
+    "A native miss is not an LLM opportunity unless the endpoint and parameter were reached.",
+    "Reflected XSS is not equivalent to browser-confirmed script execution.",
+    "The benchmark must record unavailable verification rather than treating it as false."
+  ]
+}

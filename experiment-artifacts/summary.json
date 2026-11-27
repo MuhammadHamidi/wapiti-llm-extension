@@ -1,0 +1,145 @@
+{
+  "ground_truth": "2",
+  "limitations": [
+    "Candidate execution and independent browser verification are not inferred from accepted candidate counts.",
+    "Scenario states are based on matching report URLs and require independent verification."
+  ],
+  "repetitions": 1,
+  "runs": [
+    {
+      "attack_type": "sqli",
+      "completed": true,
+      "duration_seconds": 8.46799999999348,
+      "mode": "native-only",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "sqli-quoted-product",
+      "state": "confirmed_by_wapiti"
+    },
+    {
+      "attack_type": "sqli",
+      "completed": true,
+      "duration_seconds": 8.46799999999348,
+      "mode": "native-only",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "sqli-like-expression",
+      "state": "not_reported"
+    },
+    {
+      "attack_type": "sqli",
+      "completed": true,
+      "duration_seconds": 8.46799999999348,
+      "mode": "native-only",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "sqli-parenthesized",
+      "state": "confirmed_by_wapiti"
+    },
+    {
+      "attack_type": "xss",
+      "completed": true,
+      "duration_seconds": 8.46799999999348,
+      "mode": "native-only",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "xss-text-search",
+      "state": "confirmed_by_wapiti"
+    },
+    {
+      "attack_type": "xss",
+      "completed": true,
+      "duration_seconds": 8.46799999999348,
+      "mode": "native-only",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "xss-attribute-value",
+      "state": "confirmed_by_wapiti"
+    },
+    {
+      "attack_type": "xss",
+      "completed": true,
+      "duration_seconds": 8.46799999999348,
+      "mode": "native-only",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "xss-javascript-string",
+      "state": "confirmed_by_wapiti"
+    },
+    {
+      "attack_type": "sqli",
+      "completed": true,
+      "duration_seconds": 27.562999999994645,
+      "mode": "llm-assisted",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "sqli-quoted-product",
+      "state": "confirmed_by_wapiti"
+    },
+    {
+      "attack_type": "sqli",
+      "completed": true,
+      "duration_seconds": 27.562999999994645,
+      "mode": "llm-assisted",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "sqli-like-expression",
+      "state": "not_reported"
+    },
+    {
+      "attack_type": "sqli",
+      "completed": true,
+      "duration_seconds": 27.562999999994645,
+      "mode": "llm-assisted",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "sqli-parenthesized",
+      "state": "confirmed_by_wapiti"
+    },
+    {
+      "attack_type": "xss",
+      "completed": true,
+      "duration_seconds": 27.562999999994645,
+      "mode": "llm-assisted",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "xss-text-search",
+      "state": "confirmed_by_wapiti"
+    },
+    {
+      "attack_type": "xss",
+      "completed": true,
+      "duration_seconds": 27.562999999994645,
+      "mode": "llm-assisted",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "xss-attribute-value",
+      "state": "confirmed_by_wapiti"
+    },
+    {
+      "attack_type": "xss",
+      "completed": true,
+      "duration_seconds": 27.562999999994645,
+      "mode": "llm-assisted",
+      "repetition": 1,
+      "report_available": true,
+      "return_code": 0,
+      "scenario_id": "xss-javascript-string",
+      "state": "confirmed_by_wapiti"
+    }
+  ],
+  "schema_version": "2",
+  "seed": 20261025,
+  "target": "http://lab-target:8000/"
+}
