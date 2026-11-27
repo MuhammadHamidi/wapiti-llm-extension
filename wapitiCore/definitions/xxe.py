@@ -79,7 +79,7 @@ class XxeFinding(FindingBase):
 
     @classmethod
     def type(cls) -> str:
-        return "XPATHi"
+        return "vulnerability"
 
     @classmethod
     def wstg_code(cls) -> List[str]:

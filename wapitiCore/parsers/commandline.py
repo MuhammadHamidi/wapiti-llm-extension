@@ -538,4 +538,16 @@ def parse_args() -> argparse.Namespace:
         metavar="WAPP_DIR"
     )
 
+    llm_group = parser.add_mutually_exclusive_group()
+    llm_group.add_argument(
+        "--llm-enabled",
+        action="store_true",
+        help="Enable bounded context-aware SQLi and XSS payload generation through OpenRouter",
+    )
+    llm_group.add_argument(
+        "--llm-disabled",
+        action="store_true",
+        help="Disable context-aware LLM payload generation (the default)",
+    )
+
     return parser.parse_args()

@@ -17,6 +17,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
+import re
 from binascii import unhexlify
 from asyncio import sleep
 from typing import Optional, Iterator
@@ -26,7 +27,9 @@ from os.path import join as path_join
 from httpx import ReadTimeout, RequestError
 
 from wapitiCore.main.log import logging, log_red, log_orange, log_verbose
-from wapitiCore.attack.attack import Attack, XXEUploadMutator, Mutator, Parameter
+from wapitiCore.attack.attack import (
+    Attack, XXEUploadMutator, Mutator, Parameter, ParameterSituation
+)
 from wapitiCore.language.vulnerability import Messages
 from wapitiCore.definitions.xxe import XxeFinding
 from wapitiCore.definitions.resource_consumption import ResourceConsumptionFinding
@@ -35,6 +38,8 @@ from wapitiCore.model import PayloadInfo
 from wapitiCore.net import Request, Response
 from wapitiCore.net.web import http_repr
 from wapitiCore.parsers.ini_payload_parser import IniPayloadReader, replace_tags
+from wapitiCore.llm.context import build_request_context
+from wapitiCore.llm.contracts import AttackType
 
 
 def search_patterns(content: str, patterns: list) -> str:
@@ -59,7 +64,9 @@ class ModuleXxe(Attack):
         self.vulnerables = set()
         self.attacked_urls = set()
         self.payload_to_rules = {}
+        self.llm_candidates = {}
         self.mutator = self.get_mutator()
+        self.llm_service = attack_options.get("llm_service")
 
     def get_payloads(self, _: Optional[Request] = None, __: Optional[Parameter] = None) -> Iterator[PayloadInfo]:
         """Load the payloads from the specified file"""
@@ -119,7 +126,11 @@ class ModuleXxe(Attack):
             if request.path_id in self.vulnerables:
                 return
 
-        for mutated_request, parameter, payload_info in self.mutator.mutate(request, self.get_payloads):
+        payloads = list(self.get_payloads())
+        if self.llm_service is not None:
+            payloads.extend(await self._llm_payloads(request))
+
+        for mutated_request, parameter, payload_info in self.mutator.mutate(request, payloads):
             if current_parameter != parameter:
                 # Forget what we know about current parameter
                 current_parameter = parameter
@@ -138,6 +149,7 @@ class ModuleXxe(Attack):
                     continue
 
                 log_orange("---")
+
                 log_orange(Messages.MSG_TIMEOUT, page)
                 log_orange(Messages.MSG_EVIL_REQUEST)
                 log_orange(http_repr(mutated_request))
@@ -161,6 +173,16 @@ class ModuleXxe(Attack):
             else:
                 pattern = search_patterns(response.content, payload_info.rules)
                 if pattern and not await self.false_positive(request, pattern):
+                    candidate = self.llm_candidates.get(payload_info.payload)
+                    if candidate is not None and self.llm_service is not None:
+                        self.llm_service.record_candidate_execution(
+                            AttackType.XXE,
+                            candidate,
+                            request_url=mutated_request.url,
+                            parameter=parameter.display_name,
+                            confirmed=True,
+                            marker=pattern,
+                        )
                     # An error message implies that a vulnerability may exist
                     if parameter.is_qs_injection:
                         vuln_message = Messages.MSG_QS_INJECT.format(self.MSG_VULN, page)
@@ -210,6 +232,50 @@ class ModuleXxe(Attack):
                     log_orange(Messages.MSG_EVIL_REQUEST)
                     log_orange(http_repr(mutated_request))
                     log_orange("---")
+
+    async def _llm_payloads(self, request: Request) -> list[PayloadInfo]:
+        """Generate only safe wrapper-preserving candidates for the local XXE fixture."""
+        if not request.get_params:
+            return []
+        candidates: list[PayloadInfo] = []
+        for parameter in request.get_keys:
+            parameter_info = Parameter(
+                name=parameter,
+                situation=ParameterSituation.QUERY_STRING,
+            )
+            context = build_request_context(request, parameter_info, AttackType.XXE)
+            value = next((item[1] for item in request.get_params if item[0] == parameter), "")
+            root_match = re.search(r"<([A-Za-z_][\w:.-]*)\b", value)
+            root_element = root_match.group(1) if root_match else ""
+            if root_element != "request":
+                continue
+            fixture_url = self.external_endpoint.rstrip("/") + "/xxe-fixture"
+            result = await self.llm_service.generate(
+                context,
+                AttackType.XXE,
+                {
+                    "root_element": root_element,
+                    "external_endpoint": fixture_url,
+                    "confirmation_marker": "XXE-LAB-MARKER",
+                },
+            )
+            for candidate in result.candidates:
+                payload = candidate.payload
+                if (
+                    candidate.metadata.get("confirmation_marker") != "XXE-LAB-MARKER"
+                    or fixture_url not in payload
+                    or "<!DOCTYPE request" not in payload
+                    or "&xxe;" not in payload
+                    or "file:" in payload.lower()
+                    or "localhost" in payload.lower()
+                    or "<request>" not in payload
+                ):
+                    continue
+                payload_info = PayloadInfo(payload=payload)
+                payload_info.rules = ["XXE-LAB-MARKER"]
+                self.llm_candidates[payload] = candidate
+                candidates.append(payload_info)
+        return candidates
 
     async def attack_body(self, original_request):
         for payload_info in self.get_payloads():

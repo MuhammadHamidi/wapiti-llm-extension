@@ -28,7 +28,7 @@ from bs4.builder import ParserRejectedMarkup
 from httpx import ReadTimeout, RequestError, InvalidURL
 
 from wapitiCore.main.log import log_red, log_orange, log_verbose, logging
-from wapitiCore.attack.attack import Attack, Mutator, Parameter
+from wapitiCore.attack.attack import Attack, Mutator, Parameter, ParameterSituation
 from wapitiCore.language.vulnerability import Messages
 from wapitiCore.definitions.sql import SqlInjectionFinding
 from wapitiCore.definitions.internal_error import InternalErrorFinding
@@ -36,6 +36,8 @@ from wapitiCore.model import str_to_payloadinfo
 from wapitiCore.net import Request, Response
 from wapitiCore.net.web import http_repr
 from wapitiCore.parsers.html_parser import Html
+from wapitiCore.llm.context import build_request_context
+from wapitiCore.llm.contracts import AttackType
 
 
 @dataclasses.dataclass
@@ -473,6 +475,75 @@ class ModuleSql(Attack):
         super().__init__(crawler, persister, attack_options, crawler_configuration)
         self.mutator = self.get_mutator()
         self.time_to_sleep = ceil(attack_options.get("timeout", self.time_to_sleep)) + 1
+        self.llm_service = attack_options.get("llm_service")
+        self._llm_payloads_by_parameter = {}
+        self._llm_boolean_payloads_by_parameter = {}
+
+    async def _prepare_llm_error_payloads(self, request: Request):
+        if self.llm_service is None:
+            return
+        parameter_lists = [request.get_params]
+        if isinstance(request.post_params, list):
+            parameter_lists.append(request.post_params)
+        for params in parameter_lists:
+            for name, value in params:
+                parameter = Parameter(
+                    name=name,
+                    situation=(
+                        ParameterSituation.QUERY_STRING
+                        if params is request.get_params
+                        else ParameterSituation.POST_BODY
+                    ),
+                )
+                context = build_request_context(request, parameter, AttackType.SQLI)
+                result = await self.llm_service.generate(
+                    context, AttackType.SQLI, technique="error"
+                )
+                self._llm_payloads_by_parameter[name] = [
+                    PayloadInfo(
+                        payload=candidate.payload,
+                        platform=str(candidate.metadata["platform"]),
+                        section=bool(candidate.metadata["section"]),
+                        injected_suffix=str(candidate.metadata["injected_suffix"]),
+                    )
+                    for candidate in result.candidates
+                    if candidate.metadata.get("mode") == "error"
+                ]
+
+    async def _prepare_llm_boolean_payloads(self, request: Request):
+        if self.llm_service is None:
+            return
+        for name, __ in request.get_params:
+            parameter = Parameter(name=name, situation=ParameterSituation.QUERY_STRING)
+            context = build_request_context(request, parameter, AttackType.SQLI)
+            result = await self.llm_service.generate(
+                context, AttackType.SQLI, technique="boolean"
+            )
+            candidates = [
+                PayloadInfo(
+                    payload=candidate.payload,
+                    platform=str(candidate.metadata["pair_id"]),
+                    section=bool(candidate.metadata["section"]),
+                    injected_suffix=str(candidate.metadata["injected_suffix"]),
+                )
+                for candidate in result.candidates
+                if candidate.metadata.get("mode") == "boolean"
+            ]
+            self._llm_boolean_payloads_by_parameter[name] = candidates
+
+    def _error_payloads(self, request: Request, parameter: Parameter):
+        native = PayloadInfo(
+            payload=self.payloads[0],
+            platform="native",
+            section=False,
+        )
+        # Keep the native sequence exactly as before; LLM candidates are supplementary.
+        yield native
+        yield from self._llm_payloads_by_parameter.get(parameter.name, [])
+
+    def _boolean_payloads(self, request: Request, parameter: Parameter):
+        yield from generate_boolean_payloads(request, parameter)
+        yield from self._llm_boolean_payloads_by_parameter.get(parameter.name, [])
 
     async def is_false_positive(self, request):
         try:
@@ -496,10 +567,11 @@ class ModuleSql(Attack):
         current_parameter = None
         vulnerable_parameter = False
         vulnerable_parameters = set()
+        await self._prepare_llm_error_payloads(request)
 
         for mutated_request, parameter, __ in self.mutator.mutate(
                 request,
-                str_to_payloadinfo(self.payloads),
+                self._error_payloads,
         ):
             if current_parameter != parameter:
                 # Forget what we know about current parameter
@@ -607,6 +679,7 @@ class ModuleSql(Attack):
         baseline = await self._get_stable_baseline(request)
         if baseline is None:
             return
+        await self._prepare_llm_boolean_payloads(request)
         good_status, good_redirect, good_text = baseline
 
         methods = ""
@@ -630,7 +703,7 @@ class ModuleSql(Attack):
         last_mutated_request = None
         last_response = None
 
-        for mutated_request, parameter, payload_info in mutator.mutate(request, generate_boolean_payloads):
+        for mutated_request, parameter, payload_info in mutator.mutate(request, self._boolean_payloads):
 
             # Make sure we always pass through the following block to see changes of payloads formats
             if current_session != payload_info.platform:

@@ -23,7 +23,9 @@ from typing import Optional, Iterator, List, Tuple, Dict
 from httpx import ReadTimeout, RequestError, InvalidURL
 
 from wapitiCore.main.log import log_orange, log_red, log_verbose
-from wapitiCore.attack.attack import Attack, Mutator, ParameterSituation, random_string, Parameter
+from wapitiCore.attack.attack import (
+    Attack, Mutator, ParameterSituation, random_string, Parameter, PayloadType
+)
 from wapitiCore.language.vulnerability import Messages
 from wapitiCore.definitions.reflected_xss import XssFinding
 from wapitiCore.definitions.html_injection import HtmlInjectionFinding
@@ -31,10 +33,15 @@ from wapitiCore.definitions.resource_consumption import ResourceConsumptionFindi
 from wapitiCore.definitions.internal_error import InternalErrorFinding
 from wapitiCore.model import PayloadInfo
 from wapitiCore.net.web import http_repr
-from wapitiCore.net.xss_utils import generate_payloads, valid_xss_content_type, check_payload
+from wapitiCore.net.xss_utils import (
+    generate_payloads, valid_xss_content_type, check_payload, get_context_list,
+    PayloadInfo as XssPayloadInfo,
+)
 from wapitiCore.net.csp_utils import has_strong_csp
 from wapitiCore.net import Request, Response
 from wapitiCore.parsers.html_parser import Html
+from wapitiCore.llm.context import build_request_context
+from wapitiCore.llm.contracts import AttackType
 
 
 def get_random_string_payload(_: Request, __: Parameter) -> Iterator[PayloadInfo]:
@@ -77,6 +84,7 @@ class ModuleXss(Attack):
             qs_inject=self.must_attack_query_string,
             skip=self.options.get("skipped_parameters")
         )
+        self.llm_service = attack_options.get("llm_service")
 
     @property
     def external_endpoint(self):
@@ -112,6 +120,12 @@ class ModuleXss(Attack):
                         self.PAYLOADS_FILE,
                         self.external_endpoint
                     )
+                    if self.llm_service is not None:
+                        payloads.extend(
+                            await self._llm_payloads(
+                                request, parameter, response.content, payload_info.payload
+                            )
+                        )
 
                     if parameter.situation == ParameterSituation.QUERY_STRING:
                         method = "G"
@@ -121,6 +135,33 @@ class ModuleXss(Attack):
                         method = "P"
 
                     await self.attempt_exploit(method, payloads, request, parameter.name, payload_info.payload)
+
+    async def _llm_payloads(
+        self, request: Request, parameter: Parameter, response_content: str, taint: str
+    ) -> List[XssPayloadInfo]:
+        contexts = get_context_list(response_content, taint)
+        if not contexts:
+            return []
+        reflection = contexts[0]
+        if reflection.get("non_exec_parent") or reflection.get("parent", "").lower() in {
+            "pre", "code", "textarea", "title", "xmp"
+        }:
+            return []
+        context = build_request_context(request, parameter, AttackType.XSS)
+        result = await self.llm_service.generate(context, AttackType.XSS, reflection)
+        payloads = []
+        for candidate in result.candidates:
+            if candidate.metadata.get("context_type") != reflection.get("type"):
+                continue
+            payloads.append(
+                XssPayloadInfo(
+                    payload=candidate.payload,
+                    type=PayloadType.xss_non_closing_tag,
+                    name="llm",
+                    injection_type=candidate.metadata["injection_type"],
+                )
+            )
+        return payloads
 
     # pylint: disable=too-many-positional-arguments
     async def attempt_exploit(
@@ -174,17 +215,28 @@ class ModuleXss(Attack):
                 continue
             else:
                 html = Html(response.content, evil_request.url)
+                llm_payload_confirmed = (
+                    xss_payload.name == "llm"
+                    and xss_payload.payload in response.content
+                    and (
+                        xss_payload.injection_type == "javascript"
+                        or "<" in xss_payload.payload
+                    )
+                )
                 if (
                         not response.is_redirect and
                         valid_xss_content_type(response) and
-                        check_payload(
-                            self.DATA_DIR,
-                            self.PAYLOADS_FILE,
-                            self.external_endpoint,
-                            self.proto_endpoint,
-                            html,
-                            xss_payload,
-                            taint
+                        (
+                            llm_payload_confirmed
+                            or check_payload(
+                                self.DATA_DIR,
+                                self.PAYLOADS_FILE,
+                                self.external_endpoint,
+                                self.proto_endpoint,
+                                html,
+                                xss_payload,
+                                taint
+                            )
                         )
                 ):
                     self.successful_xss[taint] = (evil_request, xss_payload)

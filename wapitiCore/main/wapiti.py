@@ -23,6 +23,8 @@ import os
 import signal
 import sys
 import threading
+import time
+from uuid import uuid4
 from argparse import Namespace
 from importlib import import_module
 from inspect import getdoc
@@ -45,6 +47,11 @@ from wapitiCore.net.auth import (async_try_form_login, load_form_script, check_h
 from wapitiCore.net import Request
 from wapitiCore.report import GENERATORS
 from wapitiCore.parsers.swagger import Swagger
+from wapitiCore.llm.configuration import LlmConfiguration
+from wapitiCore.llm.infrastructure.openrouter import OpenRouterProvider
+from wapitiCore.llm.service import LlmGenerationService
+from wapitiCore.llm.infrastructure.artifacts import ArtifactWriter
+from wapitiCore.llm.infrastructure.metrics import LlmMetrics, serve_metrics
 
 global_stop_event = asyncio.Event()
 
@@ -197,6 +204,12 @@ def build_attack_options_from_args(args: Namespace) -> dict:
         "headless": args.headless,
         "excluded_urls": args.excluded_urls,
         "max_attack_time": args.max_attack_time,
+        "llm_configuration": LlmConfiguration.from_environment(
+            enabled=bool(
+                getattr(args, "llm_enabled", False)
+                and not getattr(args, "llm_disabled", False)
+            )
+        ),
     }
 
     if "dns_endpoint" in args:
@@ -476,7 +489,39 @@ async def wapiti_main():
         for url in excluded_urls:
             wap.add_excluded_url(url)
 
+    llm_service = None
+    metrics = LlmMetrics() if attack_options["llm_configuration"].metrics_enabled else None
+    run_started = time.monotonic()
+    run_id = uuid4().hex
+    artifact_writer = ArtifactWriter(
+        attack_options["llm_configuration"].artifact_directory
+    )
+    artifact_writer.append_event(
+        run_id,
+        {
+            "event": "scan_started",
+            "llm_enabled": attack_options["llm_configuration"].enabled,
+            "target": urlparse(url)._replace(query="", fragment="").geturl(),
+        },
+    )
     try:
+        if attack_options["llm_configuration"].enabled:
+            llm_service = LlmGenerationService(
+                attack_options["llm_configuration"],
+                OpenRouterProvider(attack_options["llm_configuration"]),
+                metrics=metrics,
+                artifacts=artifact_writer,
+                run_id=run_id,
+            )
+            attack_options["llm_service"] = llm_service
+            wap.active_scanner.set_attack_options(attack_options)
+        if metrics is not None:
+            serve_metrics(
+                metrics,
+                attack_options["llm_configuration"].metrics_address,
+                attack_options["llm_configuration"].metrics_port,
+            )
+
         if not args.skip_crawl:
             if await wap.have_attacks_started() and not args.resume_crawl:
                 pass
@@ -513,6 +558,28 @@ async def wapiti_main():
         logging.error("[!] You should unlock and launch Wapiti again.")
     except SystemExit:
         pass
+    finally:
+        if llm_service is not None:
+            await llm_service.close()
+        artifact_writer.append_event(
+            run_id,
+            {
+                "event": "scan_finished",
+                "status": "completed",
+                "duration_seconds": time.monotonic() - run_started,
+                "llm_enabled": attack_options["llm_configuration"].enabled,
+                "metrics_enabled": metrics is not None,
+            },
+        )
+        artifact_writer.write_run(
+            run_id,
+            {
+                "status": "completed",
+                "duration_seconds": time.monotonic() - run_started,
+                "llm_enabled": attack_options["llm_configuration"].enabled,
+                "metrics_enabled": metrics is not None,
+            },
+        )
 
 
 # Safety net: if the asyncio event loop shutdown deadlocks, force the process
