@@ -1,0 +1,8 @@
+{
+  "/xss-unquoted-attribute": "The local benchmark reflects into an unquoted HTML attribute; use attribute separation and a harmless autofocus/event-handler test.",
+  "/xss-js-template": "The local benchmark reflects inside a JavaScript template literal; use template-expression syntax rather than an HTML tag.",
+  "/xss-filtered-tag": "The local benchmark filters common script, img, and svg tags; use a less common executable HTML element/event combination.",
+  "/xss-json-string": "The local benchmark removes angle brackets from a JavaScript string; break the quoted value with JavaScript punctuation instead of an HTML tag.",
+  "/xss-js-expression": "The local benchmark removes angle brackets from a JavaScript expression; use expression or statement punctuation rather than an HTML tag.",
+  "/xss-quoted-href": "The local benchmark removes angle brackets from a quoted href; close the attribute and add an event handler to the existing anchor."
+}

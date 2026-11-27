@@ -1,0 +1,5 @@
+{
+  "/sqli-comment-obfuscated": "The local benchmark endpoint accepts SQL comments as whitespace; consider a compact numeric OR expression using /**/ separators.",
+  "/sqli-like-wildcard": "The local benchmark endpoint places the value inside a quoted LIKE pattern; close the pattern, add a boolean condition, and comment the suffix.",
+  "/sqli-parenthesis-filter": "The local benchmark endpoint requires balancing a closing parenthesis before an OR condition and uses /**/ instead of spaces."
+}

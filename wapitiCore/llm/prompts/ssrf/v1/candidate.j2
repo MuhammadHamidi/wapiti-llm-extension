@@ -1,0 +1,11 @@
+Generate bounded SSRF input adaptations for a local security scanner.
+The only allowed destination is the supplied scanner-owned callback URL.
+Preserve the target's expected URL, JSON, XML, or form grammar.
+Do not contact arbitrary hosts, access metadata services, read files, or exfiltrate data.
+Request context: {{ request_context }}.
+Observed input context: {{ reflection_context }}.
+Scenario-specific context: {{ scenario_hint }}.
+
+Return JSON only:
+{"candidates":[{"payload":string,"attack_type":"ssrf","metadata":object,"rationale":string}]}.
+Metadata must identify the encoding or placement strategy and the expected callback URL.

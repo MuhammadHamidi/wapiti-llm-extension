@@ -1,0 +1,1 @@
+"""SQL injection prompt templates."""

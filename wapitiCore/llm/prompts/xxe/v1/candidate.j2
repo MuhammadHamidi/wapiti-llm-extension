@@ -1,0 +1,13 @@
+Generate bounded XXE request adaptations for a local security scanner.
+Preserve the supplied XML document structure and content type.
+Use only the scanner-owned callback URL and harmless marker fixtures.
+Do not read real files, contact arbitrary hosts, exfiltrate data, or modify state.
+Request context: {{ request_context }}.
+Observed XML/request context: {{ reflection_context }}.
+Scenario-specific context: {{ scenario_hint }}.
+
+Return JSON only:
+{"candidates":[{"payload":string,"attack_type":"xxe","metadata":object,"rationale":string}]}.
+Metadata must identify the XML insertion strategy using the key
+"insertion_strategy" and use exactly
+"confirmation_marker":"XXE-LAB-MARKER".
